@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodBridge - Emergency Blood Availability Finder | Mysore</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        midnight: '#0b0f19',
+                        crimson: {
+                            500: '#ef4444',
+                            600: '#dc2626',
+                            700: '#b91c1c'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            font-family: 'Outfit', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
+        }
+
+        .glass-card-hover {
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .glass-card-hover:hover {
+            transform: translateY(-4px);
+            border-color: rgba(220, 38, 38, 0.4);
+            box-shadow: 0 20px 30px -10px rgba(220, 38, 38, 0.2);
+        }
+
+        .glass-nav {
+            background: rgba(11, 15, 25, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .ambient-glow-1 {
+            position: fixed;
+            top: -150px;
+            left: 20%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(220, 38, 38, 0.15) 0%, rgba(0,0,0,0) 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .ambient-glow-2 {
+            position: fixed;
+            bottom: -150px;
+            right: 15%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(124, 58, 237, 0.12) 0%, rgba(0,0,0,0) 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #dc2626;
+        }
+
+        #gravity-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 40;
+            cursor: grab;
+            background: radial-gradient(ellipse at center, #111827 0%, #080c14 100%);
+        }
+        #gravity-canvas:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen relative selection:bg-crimson-600 selection:text-white">
+    <div class="ambient-glow-1"></div>
+    <div class="ambient-glow-2"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. ENTRY LOGIN PAGE (PATIENT & DONOR OPTIONS AT TOP)                  -->
+    <!-- ===================================================================== -->
+    <section id="entry-login-screen" class="relative z-10 min-h-screen flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-2xl p-6 sm:p-7 border border-slate-700/80">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-crimson-600 to-rose-400 flex items-center justify-center mx-auto mb-3 text-white text-xl shadow-lg shadow-crimson-600/30">
+                    <i class="fa-solid fa-droplet"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">Blood<span class="text-crimson-500">Bridge</span></h1>
+                <p class="text-xs text-slate-400 mt-1">Mysore Emergency Blood Network • Select Role to Continue</p>
+            </div>
+
+            <!-- Top Role Selector: Patient vs Donor -->
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950/80 border border-slate-800 mb-6">
+                <button type="button" id="role-tab-patient" onclick="app.selectEntryRole('patient')"
+                    class="py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-crimson-600 text-white transition">
+                    <i class="fa-solid fa-hospital-user mr-1.5"></i> Patient
+                </button>
+                <button type="button" id="role-tab-donor" onclick="app.selectEntryRole('donor')"
+                    class="py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-hand-holding-heart mr-1.5"></i> Donor
+                </button>
+            </div>
+
+            <!-- PATIENT SIGN-IN PANEL -->
+            <div id="patient-auth-panel">
+                <form id="patient-login-form" onsubmit="app.handlePatientLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Patient Name or Email</label>
+                        <input type="text" id="patient-login-identifier" required placeholder="e.g. patient@mysore.org or Ravi Kumar"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                        <input type="password" id="patient-login-password" required placeholder="••••••••"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+                    <p id="patient-auth-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"></p>
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold uppercase tracking-wider transition shadow-lg shadow-crimson-600/30">
+                        Sign In as Patient
+                    </button>
+                    <p class="text-[11px] text-slate-400 text-center">
+                        Demo Patient Sign In: <span class="font-mono text-slate-200">patient@mysore.org</span> / <span class="font-mono text-slate-200">password123</span>
+                    </p>
+                </form>
+            </div>
+
+            <!-- DONOR SIGN-IN & REGISTER PANEL -->
+            <div id="donor-auth-panel" class="hidden">
+                <div class="flex rounded-xl bg-slate-950/70 p-1 mb-4 border border-slate-800">
+                    <button type="button" id="donor-subtab-signin" onclick="app.switchDonorSubtab('signin')"
+                        class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-crimson-600 text-white transition">
+                        Donor Sign In
+                    </button>
+                    <button type="button" id="donor-subtab-register" onclick="app.switchDonorSubtab('register')"
+                        class="flex-1 py-1.5 text-xs font-bold rounded-lg text-slate-400 hover:text-white transition">
+                        Donor Register
+                    </button>
+                </div>
+
+                <!-- Donor Sign In (Exact Registered Name + Password) -->
+                <form id="donor-signin-form" onsubmit="app.handleDonorSignIn(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Registered Name</label>
+                        <input type="text" id="donor-signin-name" required placeholder="Enter exact registered name"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                        <input type="password" id="donor-signin-password" required placeholder="••••••••"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+                    <p id="donor-signin-feedback" class="hidden text-xs rounded-xl px-3 py-2"></p>
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold uppercase tracking-wider transition shadow-lg shadow-crimson-600/30">
+                        Sign In to Donor Dashboard
+                    </button>
+                </form>
+
+                <!-- Donor Registration Form -->
+                <form id="donor-register-form" onsubmit="app.handleDonorRegister(event)" class="space-y-3 hidden">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+                        <input type="text" id="donor-reg-name" required placeholder="Enter full name"
+                            class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Email</label>
+                            <input type="email" id="donor-reg-email" required placeholder="donor@email.com"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Phone</label>
+                            <input type="tel" id="donor-reg-phone" required placeholder="+91 98860XXXXX"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Mysore Locality</label>
+                        <select id="donor-reg-locality"
+                            class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-crimson-500">
+                            <option value="Gokulam">Gokulam</option>
+                            <option value="Kuvempunagar">Kuvempunagar</option>
+                            <option value="Vijayanagar">Vijayanagar</option>
+                            <option value="Saraswathipuram">Saraswathipuram</option>
+                            <option value="Jayalakshmipuram">Jayalakshmipuram</option>
+                            <option value="Hebbal">Hebbal</option>
+                            <option value="JP Nagar">JP Nagar</option>
+                            <option value="Nazarbad">Nazarbad</option>
+                            <option value="Vontikoppal">Vontikoppal</option>
+                            <option value="Bogadi">Bogadi</option>
+                            <option value="Bannimantap">Bannimantap</option>
+                            <option value="Alanahalli">Alanahalli</option>
+                            <option value="VV Mohalla">VV Mohalla</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Blood Group</label>
+                            <select id="donor-reg-bloodgroup"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-crimson-500">
+                                <option value="A+">A+</option>
+                                <option value="A-">A-</option>
+                                <option value="B+">B+</option>
+                                <option value="B-">B-</option>
+                                <option value="AB+">AB+</option>
+                                <option value="AB-">AB-</option>
+                                <option value="O+">O+</option>
+                                <option value="O-">O-</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Last Donated</label>
+                            <input type="date" id="donor-reg-lastdonated"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-crimson-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Password</label>
+                        <input type="password" id="donor-reg-password" required placeholder="••••••••"
+                            class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-crimson-500">
+                    </div>
+
+                    <p id="donor-reg-feedback" class="hidden text-xs rounded-xl px-3 py-2"></p>
+
+                    <button type="submit"
+                        class="w-full py-2.5 rounded-xl bg-crimson-600 hover:bg-crimson-700 text-white text-xs font-bold uppercase tracking-wider transition shadow-lg shadow-crimson-600/30">
+                        Register Donor
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. PATIENT DASHBOARD (EXISTING BLOODBRIDGE DASHBOARD)                 -->
+    <!-- ===================================================================== -->
+    <div id="app-wrapper" class="hidden relative z-10 flex flex-col min-h-screen">
+
+        <header class="glass-nav sticky top-0 z-30 px-4 lg:px-8 py-3.5 transition-all">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+
+                <div class="flex items-center gap-3 cursor-pointer" onclick="app.resetFilters()">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-crimson-600 to-rose-400 flex items-center justify-center shadow-lg shadow-crimson-600/30 text-white font-bold text-xl">
+                        <i class="fa-solid fa-droplet animate-pulse"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl font-bold tracking-tight text-white">Blood<span class="text-crimson-500">Bridge</span></span>
+                            <span class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-full bg-crimson-600/20 text-crimson-400 border border-crimson-500/30">Mysore Node</span>
+                        </div>
+                        <p class="text-xs text-slate-400 hidden sm:block">Emergency Blood Availability & Distance Engine</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button id="toggle-gravity-btn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/80 hover:bg-slate-700/80 text-cyan-300 border border-cyan-500/30 flex items-center gap-2 transition shadow-md shadow-cyan-950/20">
+                        <i class="fa-solid fa-atom animate-spin" style="animation-duration: 8s;"></i>
+                        <span class="hidden md:inline">Toggle</span> Anti-Gravity View
+                    </button>
+
+                    <div id="auth-nav-container" class="flex items-center gap-2">
+                        <span id="patient-session-badge" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl text-xs bg-slate-800/90 text-slate-200 border border-slate-700"></span>
+                        <button type="button" onclick="app.logout()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-crimson-600/20 hover:bg-crimson-600 text-crimson-300 hover:text-white border border-crimson-500/40 transition">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <section class="border-b border-slate-800/80 bg-slate-900/40 backdrop-blur-md px-4 lg:px-8 py-3">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-slate-300">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        Live GPS Mesh Active
+                    </span>
+                    <span id="user-location-badge" class="text-slate-400 flex items-center gap-1">
+                        <i class="fa-solid fa-location-dot text-crimson-500"></i> Detecting position...
+                    </span>
+                    <button onclick="app.requestLiveGeolocation()" class="text-slate-400 hover:text-white underline decoration-slate-600 text-[11px] ml-1">
+                        Recalibrate
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-6 font-mono text-[11px]">
+                    <div>HOSPITALS: <span id="stat-hospitals" class="text-white font-bold">0</span></div>
+                    <div>DONORS: <span id="stat-donors" class="text-white font-bold">0</span></div>
+                    <div>UNITS: <span id="stat-units" class="text-emerald-400 font-bold">0</span></div>
+                </div>
+            </div>
+        </section>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6">
+            <div class="glass-card rounded-2xl p-5 mb-8">
+                <div class="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="instant-search-input"
+                            placeholder="Type any character to search hospital, donor name, blood group (A+, O-), or Mysore locality..."
+                            class="w-full pl-11 pr-10 py-3 bg-slate-950/70 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-crimson-500 focus:ring-1 focus:ring-crimson-500 transition shadow-inner">
+                        <button id="clear-search-btn" class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs p-1">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+                            <button class="filter-tab-type px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-crimson-600 text-white shadow" data-type="all">All</button>
+                            <button class="filter-tab-type px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition" data-type="hospitals">Hospitals</button>
+                            <button class="filter-tab-type px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition" data-type="donors">Donors</button>
+                        </div>
+
+                        <button id="sort-distance-btn" class="px-3 py-2 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-300 flex items-center gap-2 transition">
+                            <i class="fa-solid fa-arrow-down-short-wide text-crimson-500"></i>
+                            <span id="sort-distance-label">Nearest First</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-slate-400 font-medium mr-1">Filter Blood Group:</span>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-crimson-600/30 text-crimson-300 border border-crimson-500/50" data-group="ALL">ALL</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="A+">A+</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="A-">A-</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="B+">B+</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="B-">B-</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="AB+">AB+</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="AB-">AB-</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="O+">O+</button>
+                    <button class="bg-filter-pill px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700 border border-slate-700" data-group="O-">O-</button>
+                </div>
+            </div>
+
+            <div id="results-container">
+                <div id="hospitals-section" class="mb-10">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-square-h text-crimson-500 text-xl"></i>
+                            <h2 class="text-lg font-bold text-white tracking-wide">Mysore Blood Banks & Verified Hospitals</h2>
+                            <span id="hospital-count-badge" class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300 font-mono border border-slate-700">0</span>
+                        </div>
+                    </div>
+                    <div id="hospitals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+                </div>
+
+                <div id="donors-section" class="mb-10">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-hand-holding-heart text-rose-500 text-xl"></i>
+                            <h2 class="text-lg font-bold text-white tracking-wide">Mysore Registered Community Donors</h2>
+                            <span id="donor-count-badge" class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300 font-mono border border-slate-700">0</span>
+                        </div>
+                    </div>
+                    <div id="donors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+                </div>
+
+                <div id="empty-state" class="hidden glass-card rounded-2xl p-12 text-center my-8">
+                    <div class="w-16 h-16 rounded-full bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-4 text-2xl">
+                        <i class="fa-solid fa-droplet-slash"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-white">No Matching Medical Nodes Found</h3>
+                    <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">No hospitals or active blood donors match your query in Mysore. Try broadening your blood group or locality keywords.</p>
+                </div>
+            </div>
+        </main>
+
+        <footer class="glass-card mt-auto border-t border-slate-800/80 py-6 px-4 text-center text-xs text-slate-500">
+            <p>BloodBridge Mysore Node • Academic Project Specification • Real-Time Geolocation & Haversine Distance Engine</p>
+            <p class="mt-1 text-[11px] text-slate-600">Python Flask Backend + HTML / Tailwind CSS / JavaScript Frontend.</p>
+        </footer>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. ISOLATED DONOR DASHBOARD (ONLY THAT DONOR'S OWN DETAILS)          -->
+    <!-- ===================================================================== -->
+    <div id="donor-dashboard-screen" class="hidden relative z-10 min-h-screen flex flex-col">
+        <header class="glass-nav sticky top-0 z-30 px-4 lg:px-8 py-3.5">
+            <div class="max-w-4xl mx-auto flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-crimson-600 to-rose-400 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-crimson-600/30">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                    </div>
+                    <div>
+                        <span class="text-lg font-bold text-white">Donor Personal Dashboard</span>
+                        <p class="text-xs text-slate-400">Private Donor Profile View</p>
+                    </div>
+                </div>
+                <button type="button" onclick="app.logout()"
+                    class="px-4 py-2 rounded-xl text-xs font-bold bg-crimson-600 hover:bg-crimson-700 text-white transition">
+                    Logout
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-4xl w-full mx-auto px-4 lg:px-8 py-10">
+            <div class="glass-card rounded-2xl p-6 sm:p-8 border border-slate-700/80">
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
+                    <div>
+                        <p class="text-xs uppercase tracking-widest text-crimson-400 font-bold">Registered Donor Record</p>
+                        <h2 id="donor-dash-name" class="text-2xl font-bold text-white mt-1">—</h2>
+                    </div>
+                    <span id="donor-dash-bloodgroup" class="px-4 py-2 rounded-xl font-mono text-lg font-extrabold bg-crimson-600/20 text-crimson-300 border border-crimson-500/40">—</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 text-sm">
+                    <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <p class="text-xs text-slate-400">Mysore Locality</p>
+                        <p id="donor-dash-locality" class="font-semibold text-white mt-1">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <p class="text-xs text-slate-400">Phone Number</p>
+                        <p id="donor-dash-phone" class="font-mono font-semibold text-white mt-1">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <p class="text-xs text-slate-400">Email Address</p>
+                        <p id="donor-dash-email" class="font-semibold text-white mt-1">—</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <p class="text-xs text-slate-400">Last Donated Date</p>
+                        <p id="donor-dash-lastdonated" class="font-mono font-semibold text-white mt-1">—</p>
+                    </div>
+                    <div class="sm:col-span-2 p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <p class="text-xs text-slate-400">Donation Eligibility Status (90-Day Cycle)</p>
+                        <p id="donor-dash-eligibility" class="font-semibold mt-1">—</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ANTI-GRAVITY CANVAS OVERLAY -->
+    <div id="gravity-overlay" class="hidden">
+        <canvas id="gravity-canvas"></canvas>
+        <div class="fixed top-5 left-5 z-50 glass-card px-4 py-2.5 rounded-xl flex items-center gap-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+            <div>
+                <p class="text-xs font-bold text-white uppercase tracking-wider">Zero-G Mode Activated</p>
+                <p class="text-[11px] text-slate-400">Hover cursor to repel nodes. Click any entity to inspect & call.</p>
+            </div>
+        </div>
+        <button id="exit-gravity-btn" class="fixed top-5 right-5 z-50 px-4 py-2 bg-crimson-600 hover:bg-crimson-700 text-white rounded-xl text-xs font-bold shadow-lg transition flex items-center gap-2">
+            <i class="fa-solid fa-compress"></i> Back to Dashboard View
+        </button>
+    </div>
+
+    <!-- ENTITY DETAIL / CONTACT MODAL -->
+    <div id="detail-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-lg rounded-2xl p-6 border border-slate-700 relative">
+            <button onclick="app.closeDetailModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white p-2">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div id="detail-modal-body"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
